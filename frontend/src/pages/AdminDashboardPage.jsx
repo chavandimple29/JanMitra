@@ -828,6 +828,18 @@ export function AdminDashboardPage() {
               </div>
             </div>
 
+            {selected.application_text && (
+              <div className="bg-[#FFFDF7] border border-amber-200 rounded-xl p-4 space-y-2">
+                <div className="text-xs font-bold uppercase text-civic-forest flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5 text-civic-green" />
+                  Formal Citizen Application
+                </div>
+                <pre className="whitespace-pre-wrap font-sans text-sm text-civic-text leading-relaxed bg-white border border-civic-border/70 rounded-lg p-3 max-h-64 overflow-y-auto">
+                  {selected.application_text}
+                </pre>
+              </div>
+            )}
+
             <form
               onSubmit={handleStatusSave}
               className="bg-civic-sage/30 border border-civic-border rounded-xl p-4 space-y-4"

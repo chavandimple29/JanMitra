@@ -37,6 +37,10 @@ def _ensure_schema_upgrades() -> None:
             conn.execute(
                 text("ALTER TABLE complaints ADD COLUMN is_demo BOOLEAN NOT NULL DEFAULT FALSE")
             )
+        if "application_text" not in existing_cols:
+            conn.execute(
+                text("ALTER TABLE complaints ADD COLUMN application_text TEXT")
+            )
 
         if dialect == "postgresql":
             conn.execute(

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+﻿import React, { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
@@ -8,15 +8,19 @@ import {
   Copy,
   Download,
   ExternalLink,
+  FileText,
+  Loader2,
   MapPin,
   Mic,
   MicOff,
   Printer,
+  RefreshCw,
   RotateCcw,
   Search,
   Send,
   Sparkles,
   Trash2,
+  User,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -50,15 +54,25 @@ export function ReportPage({ language, setLanguage }) {
 
   const [transcript, setTranscript] = useState("");
   const [location, setLocation] = useState("");
+  const [applicantName, setApplicantName] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
   const [analysis, setAnalysis] = useState(null);
   const [duplicateAcknowledged, setDuplicateAcknowledged] = useState(false);
 
+  const [generating, setGenerating] = useState(false);
+  const [generatedApp, setGeneratedApp] = useState(null);
+  const [applicationText, setApplicationText] = useState("");
+  const [areaOrNameChanged, setAreaOrNameChanged] = useState(false);
+  const [generateError, setGenerateError] = useState("");
+
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [submittedRecord, setSubmittedRecord] = useState(null);
+  const [submittedAppText, setSubmittedAppText] = useState("");
   const [copied, setCopied] = useState(false);
+  const [copiedApp, setCopiedApp] = useState(false);
   const lastAnnouncedIdRef = React.useRef("");
+  const wasListeningRef = React.useRef(false);
 
   const {
     isSupported: isTtsSupported,
@@ -76,11 +90,15 @@ export function ReportPage({ language, setLanguage }) {
     setDuplicateAcknowledged(false);
   }, []);
 
-  const appendRecognizedLocation = useCallback((chunk) => {
-    setLocation((prev) => (prev ? `${prev.trim()} ${chunk}` : chunk));
-    setAnalysis(null);
-    setDuplicateAcknowledged(false);
-  }, []);
+  const appendRecognizedLocation = useCallback(
+    (chunk) => {
+      setLocation((prev) => (prev ? `${prev.trim()} ${chunk}` : chunk));
+      setAnalysis(null);
+      setDuplicateAcknowledged(false);
+      if (generatedApp) setAreaOrNameChanged(true);
+    },
+    [generatedApp]
+  );
 
   // Independent speech recognition instances: one for complaint, one for location.
   const {
@@ -147,6 +165,10 @@ export function ReportPage({ language, setLanguage }) {
     clearSpeechError();
     setTranscript("");
     setAnalysis(null);
+    setGeneratedApp(null);
+    setApplicationText("");
+    setAreaOrNameChanged(false);
+    setGenerateError("");
     setDuplicateAcknowledged(false);
     startListening();
   };
@@ -156,8 +178,54 @@ export function ReportPage({ language, setLanguage }) {
     clearSpeechError();
     setTranscript("");
     setAnalysis(null);
+    setGeneratedApp(null);
+    setApplicationText("");
+    setAreaOrNameChanged(false);
+    setGenerateError("");
     setDuplicateAcknowledged(false);
   };
+
+  const handleGenerateApplication = useCallback(
+    async (overrideTranscript = null) => {
+      const cleanedDesc = (overrideTranscript ?? transcript).trim();
+      if (cleanedDesc.length < 8) {
+        setGenerateError("Please speak or type at least 8 characters to generate an application.");
+        return null;
+      }
+      setGenerateError("");
+      setGenerating(true);
+      try {
+        const res = await api.generateApplication({
+          transcript: cleanedDesc,
+          language,
+          area: location.trim(),
+          applicant_name: applicantName.trim(),
+        });
+        setGeneratedApp(res);
+        setApplicationText(res.application_text || "");
+        setAreaOrNameChanged(false);
+        if (t.voiceAppReady) {
+          speak(t.voiceAppReady, { lang: language });
+        }
+        return res;
+      } catch (err) {
+        setGenerateError(err.message || t.generateFallbackNotice);
+        return null;
+      } finally {
+        setGenerating(false);
+      }
+    },
+    [applicantName, language, location, speak, t.generateFallbackNotice, t.voiceAppReady, transcript]
+  );
+
+  // Automatically generate application once when voice recording stops with a non-empty transcript.
+  useEffect(() => {
+    const wasListening = wasListeningRef.current;
+    wasListeningRef.current = isListening;
+    if (wasListening && !isListening && transcript.trim().length >= 8 && !generating && !submittedRecord) {
+      handleGenerateApplication(transcript);
+    }
+  }, [isListening, transcript, generating, submittedRecord, handleGenerateApplication]);
 
   const runSmartAnalysis = async () => {
     setSubmitError("");
@@ -192,13 +260,18 @@ export function ReportPage({ language, setLanguage }) {
 
   const submitFinalComplaint = async (cleanedDesc, cleanedLoc) => {
     setSubmitting(true);
+    const trimmedApp = applicationText.trim();
+    const trimmedName = applicantName.trim();
     try {
       const created = await api.submitComplaint({
         description: cleanedDesc,
         language,
         location: cleanedLoc,
+        application_text: trimmedApp || null,
+        applicant_name: trimmedName || null,
       });
       saveSubmittedComplaintId(created.complaint_number);
+      setSubmittedAppText(trimmedApp);
       setSubmittedRecord(created);
     } catch (err) {
       setSubmitError(err.message || "Failed to submit complaint. Please try again.");
@@ -303,14 +376,42 @@ export function ReportPage({ language, setLanguage }) {
     URL.revokeObjectURL(url);
   };
 
+  const handleCopyApplication = async () => {
+    if (!submittedAppText) return;
+    try {
+      await navigator.clipboard.writeText(submittedAppText);
+      setCopiedApp(true);
+      setTimeout(() => setCopiedApp(false), 2000);
+    } catch {
+      setCopiedApp(false);
+    }
+  };
+
+  const handlePrintApplication = () => {
+    document.body.classList.add("printing-letter");
+    const cleanup = () => {
+      document.body.classList.remove("printing-letter");
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    window.print();
+    setTimeout(cleanup, 1500);
+  };
+
   const resetForNewComplaint = () => {
     stopListening();
     stopLocationListening();
     clearLocationSpeechError();
     setSubmittedRecord(null);
+    setSubmittedAppText("");
     setTranscript("");
     setLocation("");
+    setApplicantName("");
     setAnalysis(null);
+    setGeneratedApp(null);
+    setApplicationText("");
+    setAreaOrNameChanged(false);
+    setGenerateError("");
     setDuplicateAcknowledged(false);
     setSubmitError("");
     clearSpeechError();
@@ -496,6 +597,45 @@ export function ReportPage({ language, setLanguage }) {
               {t.reportAnotherBtn}
             </button>
           </div>
+
+          {submittedAppText && (
+            <div className="bg-[#FFFDF7] border border-amber-200 rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 no-print">
+                <div className="text-sm font-bold text-civic-forest flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-civic-green" />
+                  {t.appPreviewTitle}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCopyApplication}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-civic-border text-xs font-semibold text-civic-forest hover:bg-civic-sage"
+                  >
+                    {copiedApp ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    {copiedApp ? t.copiedAppBtn : t.copyAppBtn}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePrintApplication}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-civic-forest text-white text-xs font-semibold hover:bg-civic-green"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    {t.printPdfBtn}
+                  </button>
+                </div>
+              </div>
+              <pre
+                id="printable-application-letter"
+                className="whitespace-pre-wrap font-sans text-sm text-civic-text leading-relaxed bg-white border border-civic-border/70 rounded-xl p-4 sm:p-5"
+              >
+                {submittedAppText}
+              </pre>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -618,12 +758,16 @@ export function ReportPage({ language, setLanguage }) {
             {transcript.trim().length >= 8 && (
               <button
                 type="button"
-                onClick={runSmartAnalysis}
-                disabled={analyzing}
+                onClick={() => handleGenerateApplication()}
+                disabled={generating}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-civic-forest text-white hover:bg-civic-green disabled:bg-civic-muted"
               >
-                <Sparkles className="w-3.5 h-3.5" />
-                {analyzing ? t.analyzingBtn : t.analyzeBtn}
+                {generating ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5" />
+                )}
+                {generating ? t.generatingAppStatus : generatedApp ? t.regenerateAppBtn : t.generateAppBtn}
               </button>
             )}
           </div>
@@ -662,11 +806,112 @@ export function ReportPage({ language, setLanguage }) {
             className="w-full rounded-xl border border-civic-border bg-white px-4 py-3 text-base text-civic-text placeholder:text-civic-muted focus:border-civic-forest focus:ring-2 focus:ring-civic-sage"
             required
           />
-          <div className="flex justify-between text-xs text-civic-muted">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-civic-muted">
             <span>You can freely edit any word or type directly here.</span>
-            <span>{transcript.length} / 2500</span>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => handleGenerateApplication()}
+                disabled={generating || transcript.trim().length < 8}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-civic-forest text-white hover:bg-civic-green disabled:bg-civic-muted disabled:cursor-not-allowed"
+              >
+                {generating ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FileText className="w-3.5 h-3.5" />
+                )}
+                {generating
+                  ? t.generatingAppStatus
+                  : generatedApp
+                  ? t.regenerateAppBtn
+                  : t.generateAppBtn}
+              </button>
+              <span>{transcript.length} / 2500</span>
+            </div>
           </div>
         </div>
+
+        {/* AI Application Generator Loading / Error / Paper-Style Editable Card */}
+        {generating && (
+          <div className="bg-civic-sage/30 border border-civic-border rounded-2xl p-5 flex items-center gap-3 text-sm font-semibold text-civic-forest">
+            <Loader2 className="w-5 h-5 animate-spin text-civic-green shrink-0" />
+            <span>{t.generatingAppStatus}</span>
+          </div>
+        )}
+
+        {generateError && !generating && (
+          <div
+            role="alert"
+            className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-2.5 text-sm text-amber-900"
+          >
+            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-amber-700" />
+            <div>
+              <p className="font-semibold">{generateError}</p>
+              <p className="text-xs mt-0.5 text-amber-800">{t.generateFallbackNotice}</p>
+            </div>
+          </div>
+        )}
+
+        {generatedApp && !generating && (
+          <div className="bg-[#FFFDF7] border border-amber-200 rounded-2xl shadow-sm p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/70 pb-3">
+              <div>
+                <div className="text-sm font-bold text-civic-forest flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-civic-green" />
+                  {t.appPreviewTitle}
+                </div>
+                <p className="text-xs text-civic-muted mt-0.5">{t.appEditHint}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleGenerateApplication()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-civic-border text-xs font-semibold text-civic-forest hover:bg-civic-sage"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                {t.regenerateAppBtn}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-civic-sage text-civic-forest">
+                {generatedApp.category}
+              </span>
+              <PriorityBadge priority={generatedApp.priority} />
+              <span
+                className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
+                  generatedApp.ai_mode === "gemini"
+                    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                    : "bg-slate-100 text-slate-700 border-slate-200"
+                }`}
+              >
+                {generatedApp.ai_mode === "gemini" ? t.aiModeGemini : t.aiModeFallback}
+              </span>
+            </div>
+
+            {areaOrNameChanged && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+                <span>{t.appAreaChangedHint}</span>
+                <button
+                  type="button"
+                  onClick={() => handleGenerateApplication()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-amber-300 font-semibold text-amber-900 hover:bg-amber-100"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  {t.regenerateAppBtn}
+                </button>
+              </div>
+            )}
+
+            <textarea
+              id="generated-application-text"
+              rows={11}
+              value={applicationText}
+              onChange={(e) => setApplicationText(e.target.value)}
+              aria-label={t.appPreviewTitle}
+              className="w-full rounded-xl border border-civic-border bg-white px-4 py-3 text-sm text-civic-text leading-relaxed focus:border-civic-forest focus:ring-2 focus:ring-civic-sage"
+            />
+          </div>
+        )}
 
         {/* Step 3: Location / Area */}
         <div className="space-y-2">
@@ -683,6 +928,7 @@ export function ReportPage({ language, setLanguage }) {
                 setLocation(e.target.value);
                 setAnalysis(null);
                 setDuplicateAcknowledged(false);
+                if (generatedApp) setAreaOrNameChanged(true);
               }}
               placeholder={t.locationPlaceholder}
               className="w-full rounded-xl border border-civic-border bg-white pl-11 pr-14 py-3 text-base text-civic-text placeholder:text-civic-muted focus:border-civic-forest focus:ring-2 focus:ring-civic-sage"
@@ -734,12 +980,35 @@ export function ReportPage({ language, setLanguage }) {
                   setLocation(area);
                   setAnalysis(null);
                   setDuplicateAcknowledged(false);
+                  if (generatedApp) setAreaOrNameChanged(true);
                 }}
                 className="text-xs px-2.5 py-1 rounded-md bg-civic-sage hover:bg-civic-sage/70 text-civic-text font-medium"
               >
                 + {area}
               </button>
             ))}
+          </div>
+
+          {/* Optional Applicant Name */}
+          <div className="pt-3 space-y-1.5">
+            <label htmlFor="applicant-name" className="block text-sm font-bold text-civic-forest">
+              {t.applicantNameLabel}
+            </label>
+            <div className="relative">
+              <User className="w-5 h-5 text-civic-muted absolute left-3.5 top-3.5" />
+              <input
+                id="applicant-name"
+                type="text"
+                maxLength={120}
+                value={applicantName}
+                onChange={(e) => {
+                  setApplicantName(e.target.value);
+                  if (generatedApp) setAreaOrNameChanged(true);
+                }}
+                placeholder={t.applicantNamePlaceholder}
+                className="w-full rounded-xl border border-civic-border bg-white pl-11 pr-4 py-3 text-base text-civic-text placeholder:text-civic-muted focus:border-civic-forest focus:ring-2 focus:ring-civic-sage"
+              />
+            </div>
           </div>
         </div>
 

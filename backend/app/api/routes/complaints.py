@@ -4,8 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.core.rate_limit import enforce_generate_rate_limit
 from app.db.session import get_db
 from app.schemas.complaint import (
+    ApplicationGenerateRequest,
+    ApplicationGenerateResponse,
     ComplaintAnalyzeRequest,
     ComplaintAnalyzeResponse,
     ComplaintCreate,
@@ -14,6 +17,7 @@ from app.schemas.complaint import (
     ComplaintPublicSummary,
     DuplicateCheckResponse,
 )
+from app.services.application_generator import generate_complaint_application
 from app.services.complaint_service import (
     analyze_complaint_preview,
     create_complaint_record,
@@ -41,6 +45,24 @@ def analyze_preview(
             detail="Please provide at least 8 characters to analyze the civic issue.",
         )
     return analyze_complaint_preview(db=db, payload=payload, settings=settings)
+
+
+@router.post(
+    "/generate",
+    response_model=ApplicationGenerateResponse,
+    dependencies=[Depends(enforce_generate_rate_limit)],
+    summary="Generate a formal civic complaint application in Hindi, Gujarati, or English (stateless)",
+)
+def generate_application(
+    payload: ApplicationGenerateRequest,
+    settings: Settings = Depends(get_settings),
+):
+    if len(payload.transcript) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Please provide at least 8 characters describing the civic issue.",
+        )
+    return generate_complaint_application(payload=payload, settings=settings)
 
 
 @router.post(

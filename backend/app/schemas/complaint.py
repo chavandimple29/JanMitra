@@ -100,6 +100,8 @@ class ComplaintCreate(BaseModel):
         max_length=200,
         description="Area, ward, street, or landmark for the civic issue.",
     )
+    application_text: Optional[str] = Field(default=None, max_length=8000)
+    applicant_name: Optional[str] = Field(default=None, max_length=120)
 
     @field_validator("description", "location", mode="before")
     @classmethod
@@ -108,6 +110,14 @@ class ComplaintCreate(BaseModel):
             raise ValueError("Must be a string")
         cleaned = " ".join(value.strip().split())
         return cleaned
+
+    @field_validator("application_text", "applicant_name", mode="before")
+    @classmethod
+    def clean_optional_application_fields(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = str(value).strip()
+        return cleaned or None
 
 
 class ComplaintAnalyzeRequest(BaseModel):
@@ -194,6 +204,12 @@ class ComplaintDetailResponse(ComplaintPublicSummary):
     fallback_notice: Optional[str] = None
 
 
+class AdminComplaintDetailResponse(ComplaintDetailResponse):
+    """Admin-only complaint detail including the formal application text."""
+
+    application_text: Optional[str] = None
+
+
 class ComplaintListResponse(BaseModel):
     items: List[ComplaintPublicSummary]
     total: int
@@ -260,3 +276,62 @@ class HotspotAnalyticsResponse(BaseModel):
     by_priority: Dict[str, int]
     by_status: Dict[str, int]
     trends_over_time: List[TrendPoint]
+
+
+class ApplicationLanguage(str, Enum):
+    en_in = "en-IN"
+    hi_in = "hi-IN"
+    gu_in = "gu-IN"
+
+
+class ApplicationGenerateRequest(BaseModel):
+    transcript: str = Field(..., min_length=8, max_length=2500)
+    language: ApplicationLanguage = Field(default=ApplicationLanguage.en_in)
+    area: Optional[str] = Field(default="", max_length=200)
+    applicant_name: Optional[str] = Field(default="", max_length=120)
+
+    @field_validator("transcript", "area", "applicant_name", mode="before")
+    @classmethod
+    def trim_and_collapse(cls, value: Optional[str]) -> str:
+        if value is None:
+            return ""
+        if not isinstance(value, str):
+            raise ValueError("Must be a string")
+        return " ".join(value.strip().split())
+
+    @field_validator("language", mode="before")
+    @classmethod
+    def normalize_language_tag(cls, value: Optional[str]) -> str:
+        if value is None:
+            return ApplicationLanguage.en_in.value
+        raw = str(value).strip()
+        mapping = {
+            "en": "en-IN",
+            "en-IN": "en-IN",
+            "hi": "hi-IN",
+            "hi-IN": "hi-IN",
+            "gu": "gu-IN",
+            "gu-IN": "gu-IN",
+        }
+        if raw in mapping:
+            return mapping[raw]
+        raise ValueError("language must be one of: hi-IN, gu-IN, en-IN")
+
+
+class ApplicationParts(BaseModel):
+    to: str = Field(..., min_length=5, max_length=400)
+    subject: str = Field(..., min_length=5, max_length=300)
+    salutation: str = Field(..., min_length=3, max_length=120)
+    body: str = Field(..., min_length=40, max_length=5000)
+    closing: str = Field(..., min_length=5, max_length=300)
+
+
+class ApplicationGenerateResponse(BaseModel):
+    title: str = Field(..., min_length=4, max_length=160)
+    summary: str = Field(..., min_length=10, max_length=600)
+    category: str
+    priority: str
+    ai_mode: str = Field(..., pattern="^(gemini|fallback)$")
+    missing_fields: List[str] = Field(default_factory=list)
+    application: ApplicationParts
+    application_text: str = Field(..., min_length=50, max_length=8000)

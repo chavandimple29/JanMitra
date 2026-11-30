@@ -43,6 +43,19 @@ export const api = {
     });
   },
 
+  generateApplication({ transcript, language, area = "", applicant_name = "" }) {
+    const langMap = { en: "en-IN", hi: "hi-IN", gu: "gu-IN" };
+    return request("/api/complaints/generate", {
+      method: "POST",
+      body: JSON.stringify({
+        transcript,
+        language: langMap[language] || language || "en-IN",
+        area,
+        applicant_name,
+      }),
+    });
+  },
+
   checkDuplicate({ description, language, location = "" }) {
     return request("/api/complaints/check-duplicate", {
       method: "POST",
@@ -50,10 +63,19 @@ export const api = {
     });
   },
 
-  submitComplaint({ description, language, location }) {
+  submitComplaint({
+    description,
+    language,
+    location,
+    application_text = null,
+    applicant_name = null,
+  }) {
+    const body = { description, language, location };
+    if (application_text) body.application_text = application_text;
+    if (applicant_name) body.applicant_name = applicant_name;
     return request("/api/complaints", {
       method: "POST",
-      body: JSON.stringify({ description, language, location }),
+      body: JSON.stringify(body),
     });
   },
 

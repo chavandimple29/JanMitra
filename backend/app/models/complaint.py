@@ -47,6 +47,7 @@ class Complaint(Base):
         String(32), nullable=False, default="Complaint Submitted", index=True
     )
     assigned_department: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    application_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     classification_source: Mapped[str] = mapped_column(
         String(24), nullable=False, default="fallback"

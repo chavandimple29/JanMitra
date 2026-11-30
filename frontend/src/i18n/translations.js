@@ -158,8 +158,25 @@ export const TRANSLATIONS = {
       unknown:
         "Voice capture stopped due to a speech service error. You can retry or type manually.",
     },
+    generateAppBtn: "Generate Application",
+    regenerateAppBtn: "Regenerate Application",
+    generatingAppStatus: "Preparing your application...",
+    appPreviewTitle: "Generated Formal Application",
+    appEditHint: "Review or edit the letter below before submitting.",
+    appAreaChangedHint:
+      "Area or name changed. Click Regenerate to update the letter, or keep your edits.",
+    applicantNameLabel: "Your Name (Optional)",
+    applicantNamePlaceholder: "e.g., Rameshbhai Patel (leave blank to sign as Citizen)",
+    aiModeGemini: "Gemini AI",
+    aiModeFallback: "Smart fallback",
+    copyAppBtn: "Copy application",
+    copiedAppBtn: "Copied",
+    printPdfBtn: "Print / Save as PDF",
+    voiceAppReady: "Your application is ready. Please review and submit.",
+    generateFallbackNotice:
+      "Could not generate formatted letter right now — you can still submit your complaint directly.",
     footerNote:
-      "JanMitra 2.0 Prototype — AI-assisted multilingual civic reporting demonstration. Not connected to live municipal authority systems.",
+      "JanMitra Prototype (Team JanVox) — AI-assisted multilingual civic reporting demonstration. Not connected to live municipal authority systems.",
   },
   hi: {
     brandName: "जनमित्र (JanMitra)",
@@ -264,8 +281,25 @@ export const TRANSLATIONS = {
       unknown:
         "वॉइस सेवा में त्रुटि के कारण रिकॉर्डिंग रुक गई। फिर प्रयास करें या मैन्युअल टाइप करें।",
     },
+    generateAppBtn: "आवेदन पत्र तैयार करें",
+    regenerateAppBtn: "आवेदन पुनः तैयार करें",
+    generatingAppStatus: "आपका आवेदन पत्र तैयार किया जा रहा है...",
+    appPreviewTitle: "तैयार औपचारिक आवेदन पत्र",
+    appEditHint: "जमा करने से पहले नीचे दिए गए पत्र की समीक्षा या संपादन करें।",
+    appAreaChangedHint:
+      "क्षेत्र या नाम बदला गया है। पत्र अपडेट करने के लिए पुनः तैयार करें पर क्लिक करें या अपने बदलाव रखें।",
+    applicantNameLabel: "आपका नाम (वैकल्पिक)",
+    applicantNamePlaceholder: "उदा., रमेशभाई पटेल (खाली छोड़ने पर 'नागरिक' लिखा जाएगा)",
+    aiModeGemini: "जेमिनी AI",
+    aiModeFallback: "स्मार्ट फ़ॉलबैक",
+    copyAppBtn: "आवेदन कॉपी करें",
+    copiedAppBtn: "कॉपी हो गया",
+    printPdfBtn: "प्रिंट / PDF सहेजें",
+    voiceAppReady: "आपका आवेदन पत्र तैयार है। कृपया समीक्षा करें और जमा करें।",
+    generateFallbackNotice:
+      "अभी औपचारिक पत्र तैयार नहीं हो सका — आप अपनी शिकायत सीधे जमा कर सकते हैं।",
     footerNote:
-      "जनमित्र 2.0 प्रोटोटाइप — एआई-सहायता प्राप्त बहुभाषी शिकायत डेमो। यह वास्तविक नगर निगम प्रणाली से जुड़ा नहीं है।",
+      "जनमित्र प्रोटोटाइप (टीम JanVox) — एआई-सहायता प्राप्त बहुभाषी शिकायत डेमो। यह वास्तविक नगर निगम प्रणाली से जुड़ा नहीं है।",
   },
   gu: {
     brandName: "જનમિત્ર (JanMitra)",
@@ -370,8 +404,25 @@ export const TRANSLATIONS = {
       unknown:
         "વોઇસ સેવામાં ખામીને કારણે રેકોર્ડિંગ અટકી ગયું. ફરી પ્રયાસ કરો અથવા જાતે લખો.",
     },
+    generateAppBtn: "અરજી પત્ર તૈયાર કરો",
+    regenerateAppBtn: "અરજી ફરીથી બનાવો",
+    generatingAppStatus: "તમારી અરજી તૈયાર થઈ રહી છે...",
+    appPreviewTitle: "તૈયાર કરેલ ઔપચારિક અરજી પત્ર",
+    appEditHint: "સબમિટ કરતા પહેલા નીચેના પત્રની સમીક્ષા કરો અથવા ફેરફાર કરો.",
+    appAreaChangedHint:
+      "વિસ્તાર અથવા નામ બદલાયું છે. પત્ર અપડેટ કરવા માટે ફરીથી બનાવો પર ક્લિક કરો અથવા તમારા ફેરફારો રાખો.",
+    applicantNameLabel: "તમારું નામ (વૈકલ્પિક)",
+    applicantNamePlaceholder: "દા.ત., રમેશભાઈ પટેલ (ખાલી રાખશો તો 'નાગરિક' લખાશે)",
+    aiModeGemini: "જેમિની AI",
+    aiModeFallback: "સ્માર્ટ ફોલબેક",
+    copyAppBtn: "અરજી કોપી કરો",
+    copiedAppBtn: "કોપી થઈ ગયું",
+    printPdfBtn: "પ્રિન્ટ / PDF સાચવો",
+    voiceAppReady: "તમારી અરજી તૈયાર છે. કૃપા કરીને સમીક્ષા કરો અને સબમિટ કરો.",
+    generateFallbackNotice:
+      "હાલમાં ઔપચારિક પત્ર તૈયાર થઈ શક્યો નથી — તમે તમારી ફરિયાદ સીધી સબમિટ કરી શકો છો.",
     footerNote:
-      "જનમિત્ર 2.0 પ્રોટોટાઇપ — AI આધારિત બહુભાષી ફરિયાદ ડેમો. આ વાસ્તવિક મ્યુનિસિપલ સિસ્ટમ સાથે જોડાયેલ નથી.",
+      "જનમિત્ર પ્રોટોટાઇપ (ટીમ JanVox) — AI આધારિત બહુભાષી ફરિયાદ ડેમો. આ વાસ્તવિક મ્યુનિસિપલ સિસ્ટમ સાથે જોડાયેલ નથી.",
   },
 };
 

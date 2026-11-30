@@ -60,4 +60,25 @@
   body {
     background: #ffffff !important;
   }
+  body.printing-letter * {
+    visibility: hidden;
+  }
+  body.printing-letter #printable-application-letter,
+  body.printing-letter #printable-application-letter * {
+    visibility: visible;
+  }
+  body.printing-letter #printable-application-letter {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 24px;
+    background: #ffffff;
+    color: #000000;
+    border: none !important;
+    box-shadow: none !important;
+    white-space: pre-wrap;
+    font-size: 12pt;
+    line-height: 1.6;
+  }
 }

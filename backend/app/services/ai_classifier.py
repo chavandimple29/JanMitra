@@ -395,6 +395,63 @@ def _extract_gemini_json(raw_payload: dict) -> dict:
     return json.loads(raw_text)
 
 
+FALLBACK_GEMINI_MODEL = "gemini-2.5-flash"
+
+
+def _is_invalid_model_error(response: httpx.Response) -> bool:
+    """Return True if Gemini returned a model not-found or invalid-model HTTP error."""
+    if response.status_code == 404:
+        return True
+    if response.status_code == 400:
+        body_lower = (response.text or "").lower()
+        return any(
+            token in body_lower
+            for token in ("not found", "invalid model", "model is not", "models/")
+        )
+    return False
+
+
+def call_gemini_json(
+    body: dict,
+    settings: Settings,
+    timeout_seconds: Optional[float] = None,
+) -> dict:
+    """
+    Call Gemini generateContent with the configured model, retrying once with
+    gemini-2.5-flash if the primary model returns a not-found or invalid-model error.
+    """
+    timeout = timeout_seconds if timeout_seconds is not None else settings.AI_TIMEOUT_SECONDS
+    primary_model = (settings.GEMINI_MODEL or "gemini-3.7-flash").strip()
+    models_to_try = [primary_model]
+    if primary_model != FALLBACK_GEMINI_MODEL:
+        models_to_try.append(FALLBACK_GEMINI_MODEL)
+
+    headers = {"x-goog-api-key": settings.GEMINI_API_KEY.strip()}
+    with httpx.Client(timeout=timeout) as client:
+        for idx, model_name in enumerate(models_to_try):
+            endpoint = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model_name}:generateContent"
+            )
+            response = client.post(endpoint, headers=headers, json=body)
+            if (
+                idx == 0
+                and len(models_to_try) > 1
+                and _is_invalid_model_error(response)
+            ):
+                logger.warning(
+                    "Gemini model '%s' unavailable (HTTP %s); retrying once with '%s'.",
+                    model_name,
+                    response.status_code,
+                    FALLBACK_GEMINI_MODEL,
+                )
+                continue
+            response.raise_for_status()
+            return _extract_gemini_json(response.json())
+
+    raise ValueError("Gemini request failed after model fallback")
+
+
 def classify_complaint(
     description: str,
     language: LanguageCode,
@@ -412,11 +469,6 @@ def classify_complaint(
             source="fallback",
             fallback_reason="GEMINI_API_KEY is not configured; deterministic rule engine used.",
         )
-
-    endpoint = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{settings.GEMINI_MODEL}:generateContent"
-    )
 
     allowed_categories = [c.value for c in ComplaintCategory]
     allowed_priorities = [p.value for p in ComplaintPriority]
@@ -467,16 +519,9 @@ def classify_complaint(
     }
 
     try:
-        with httpx.Client(timeout=settings.AI_TIMEOUT_SECONDS) as client:
-            response = client.post(
-                endpoint,
-                headers={"x-goog-api-key": settings.GEMINI_API_KEY.strip()},
-                json=body,
-            )
-            response.raise_for_status()
-            parsed = _extract_gemini_json(response.json())
-            validated = AIClassificationOutput.model_validate(parsed)
-            return ClassificationEnvelope(result=validated, source="gemini")
+        parsed = call_gemini_json(body=body, settings=settings)
+        validated = AIClassificationOutput.model_validate(parsed)
+        return ClassificationEnvelope(result=validated, source="gemini")
     except (httpx.HTTPError, ValueError, KeyError, json.JSONDecodeError, ValidationError) as exc:
         logger.warning(
             "Gemini classification failed (%s), falling back to deterministic rules.",

@@ -120,6 +120,7 @@ def create_complaint_record(
         location=payload.location,
         status=ComplaintStatus.COMPLAINT_SUBMITTED.value,
         assigned_department=suggested_dept,
+        application_text=payload.application_text,
         classification_source=envelope.source,
         created_at=now,
         updated_at=now,

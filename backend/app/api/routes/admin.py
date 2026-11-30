@@ -12,6 +12,7 @@ from app.models.complaint import Complaint
 from app.models.user import User
 from app.schemas.auth import AdminLoginRequest, AdminUserResponse, TokenResponse
 from app.schemas.complaint import (
+    AdminComplaintDetailResponse,
     AdminStatsResponse,
     ComplaintDetailResponse,
     HotspotAnalyticsResponse,
@@ -120,15 +121,15 @@ def admin_list_complaints(
         limit=limit,
         offset=offset,
     )
-    serialized: List[ComplaintDetailResponse] = [
-        ComplaintDetailResponse.model_validate(item) for item in items
+    serialized: List[AdminComplaintDetailResponse] = [
+        AdminComplaintDetailResponse.model_validate(item) for item in items
     ]
     return {"items": serialized, "total": total}
 
 
 @router.get(
     "/complaints/{complaint_id}",
-    response_model=ComplaintDetailResponse,
+    response_model=AdminComplaintDetailResponse,
     summary="Get complete complaint details and status history (Admin only)",
 )
 def admin_get_complaint(
@@ -147,12 +148,12 @@ def admin_get_complaint(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Complaint #{complaint_id} not found.",
         )
-    return ComplaintDetailResponse.model_validate(complaint)
+    return AdminComplaintDetailResponse.model_validate(complaint)
 
 
 @router.patch(
     "/complaints/{complaint_id}/status",
-    response_model=ComplaintDetailResponse,
+    response_model=AdminComplaintDetailResponse,
     summary="Update complaint status, priority, department, and add remarks (Admin only)",
 )
 def admin_update_status(
