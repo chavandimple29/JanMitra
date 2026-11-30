@@ -1,0 +1,79 @@
+services:
+  database:
+    image: postgres:16-alpine
+    container_name: janmitra-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-janmitra}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-janmitra_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-janmitra}
+    volumes:
+      - janmitra_pgdata:/var/lib/postgresql/data
+    # ports: []  # disabled host mapping
+      # - "${POSTGRES_PORT:-5432}:5432"  # disabled host port to avoid conflict
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-janmitra} -d ${POSTGRES_DB:-janmitra}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    networks:
+      - janmitra-net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: janmitra-backend
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-janmitra}:${POSTGRES_PASSWORD:-janmitra_dev_pass}@database:5432/${POSTGRES_DB:-janmitra}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      ADMIN_NAME: ${ADMIN_NAME:-Municipal Prototype Admin}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@janmitra.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-JanMitra@Admin2026}
+      JWT_SECRET: ${JWT_SECRET:-change-this-dev-jwt-secret-in-production}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      - janmitra-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: janmitra-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    networks:
+      - janmitra-net
+
+volumes:
+  janmitra_pgdata:
+    name: janmitra_pgdata
+
+networks:
+  janmitra-net:
+    driver: bridge

@@ -1,0 +1,1 @@
+"""JanMitra backend application package."""

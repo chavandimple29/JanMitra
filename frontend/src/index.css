@@ -1,0 +1,63 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 3px solid #174C3C;
+    outline-offset: 2px;
+  }
+}
+
+:root {
+  --color-forest: #174C3C;
+  --color-green: #3C8065;
+  --color-sage: #DCE9DF;
+  --color-bg: #F4F7F2;
+  --color-cloud: #FAF9F4;
+  --color-text: #26352E;
+  --color-muted: #6B786F;
+  --color-border: #DFE7DF;
+  --color-gold: #D9AD57;
+  --color-success: #27845B;
+  --color-warning: #D99A35;
+  --color-error: #C94F4F;
+}
+
+@keyframes micPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.32);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.32);
+    opacity: 0;
+  }
+}
+
+.mic-pulse-ring {
+  animation: micPulse 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}
