@@ -32,7 +32,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-janmitra}:${POSTGRES_PASSWORD:-janmitra_dev_pass}@database:5432/${POSTGRES_DB:-janmitra}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.7-flash}
       ADMIN_NAME: ${ADMIN_NAME:-Municipal Prototype Admin}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@janmitra.local}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-JanMitra@Admin2026}

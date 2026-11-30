@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 def _ensure_schema_upgrades() -> None:
-    """Safely add JanMitra 2.0 columns if an existing DB volume is mounted."""
+    """Safely add JanMitra columns if an existing DB volume is mounted."""
     inspector = inspect(engine)
     if not inspector.has_table("complaints"):
         return

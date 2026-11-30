@@ -62,7 +62,7 @@ export function HomePage({ language, setLanguage }) {
           <div className="lg:col-span-7 space-y-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-civic-sage text-civic-forest border border-civic-green/40 text-xs font-semibold">
               <Languages className="w-4 h-4" />
-              JanMitra 2.0 · Hindi · Gujarati · English Voice Civic Portal
+              JanMitra · Hindi · Gujarati · English Voice Civic Portal
             </div>
 
             <div>

@@ -38,9 +38,6 @@ export function Layout({ language, setLanguage, children }) {
               <div>
                 <div className="flex items-center gap-1.5">
                   <span className="text-lg font-bold tracking-tight leading-none">JanMitra</span>
-                  <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-civic-gold/20 text-civic-gold border border-civic-gold/40">
-                    2.0
-                  </span>
                 </div>
                 <div className="text-[11px] text-white/75 leading-tight mt-0.5 hidden sm:block">
                   {t.tagline}
@@ -115,7 +112,7 @@ export function Layout({ language, setLanguage, children }) {
       <footer className="bg-civic-cloud border-t border-civic-border mt-12">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-civic-muted">
           <div className="font-semibold text-civic-text">
-            JanMitra 2.0 — {t.tagline}
+            JanMitra — {t.tagline}
           </div>
           <div className="text-center sm:text-right">{t.footerNote}</div>
         </div>

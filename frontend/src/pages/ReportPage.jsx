@@ -351,7 +351,7 @@ export function ReportPage({ language, setLanguage }) {
     if (!submittedRecord) return;
     const lines = [
       "==========================================",
-      "       JANMITRA 2.0 — ACKNOWLEDGEMENT     ",
+      "        JANMITRA — ACKNOWLEDGEMENT        ",
       `       ${t.tagline}`,
       "==========================================",
       `${t.ackIdLabel}: ${submittedRecord.complaint_number}`,

@@ -219,7 +219,7 @@ export function AdminDashboardPage() {
             <div>
               <h1 className="text-xl font-bold text-civic-forest">Admin Console Sign In</h1>
               <p className="text-xs text-civic-muted">
-                JanMitra 2.0 Smart Civic Management — authorized personnel only
+                JanMitra Smart Civic Management — authorized personnel only
               </p>
             </div>
           </div>
