@@ -22,7 +22,7 @@
    - *(Demo-only prototype credentials; change before any non-demo deployment.)*
 
 > **AI & Voice Notes:**
-> - **Gemini API key is optional.** Without `GEMINI_API_KEY`, JanMitra automatically uses its deterministic multilingual fallback classifier (`ai_mode: "fallback"`). When `GEMINI_API_KEY` is provided, Google Gemini (`gemini-3.8-flash` default, configurable via `GEMINI_MODEL`) runs as primary AI with automatic fallback on error.
+> - **Gemini API key is optional.** Without `GEMINI_API_KEY`, JanMitra automatically uses its deterministic multilingual fallback classifier and template engine (`ai_mode: "fallback"`). When `GEMINI_API_KEY` is provided, Google Gemini (`gemini-3.7-flash` default, configurable via `GEMINI_MODEL`, with automatic single retry on `gemini-2.5-flash` if unavailable) runs as primary AI with automatic fallback on error.
 > - **Voice (SpeechRecognition & Text-to-Speech)** works best in **Chrome** or **Edge** with internet and microphone access. Manual typing always remains available.
 
 ---
@@ -48,10 +48,11 @@ JanMitra introduces a **voice-first, accessible reporting flow**:
 
 ## Main Features
 
-- **Voice-First Multilingual Intake:** Supports `hi-IN`, `gu-IN`, and `en-IN` with live listening animation, editable transcript, retry recording, and manual entry fallback.
-- **AI Complaint Processing & Deterministic Fallback:** Extracts structured `title`, `summary`, `category`, and `priority` (`Low`, `Medium`, `High`, `Critical`). Clearly indicates whether Gemini AI or the deterministic fallback classifier was used.
-- **Complaint Tracking & Citizen Portal:** Visual status timeline (`Submitted` → `Pending` → `In Progress` → `Resolved` / `Rejected`), full status history, and browser-saved tracking references without exposing personal citizen PII.
-- **Prototype Admin Dashboard:** Environment-configured admin authentication (PBKDF2-SHA256 + JWT), KPI overview cards, search & multi-filter table, original transcript & AI summary inspection, and status updates with administrative notes.
+- **Voice-First Multilingual Intake & TTS Read-Back:** Supports `hi-IN`, `gu-IN`, and `en-IN` with live listening animation, editable transcript, retry recording, manual entry fallback, and `window.speechSynthesis` read-back with Replay/Mute controls.
+- **AI Application Generator (Single-Flow):** On the **Report Problem** page, speaking or typing a complaint automatically generates a formal, ready-to-submit municipal application letter in the same language and native script (Devanagari for Hindi, Gujarati script for Gujarati, English for English) via `POST /api/complaints/generate` (Gemini primary or deterministic category × language template fallback). Citizens can edit the letter, regenerate if area/name changes, copy it, or **Print / Save as PDF** using the browser's print stylesheet.
+- **AI Complaint Processing & Deterministic Fallback:** Extracts structured `title`, `summary`, `category`, and `priority` (`Low`, `Medium`, `High`, `Critical`). Clearly indicates whether Gemini AI or the deterministic fallback was used.
+- **Complaint Tracking & Citizen Portal:** Visual 6-stage status timeline (`Complaint Submitted` → `Under Review` → `Assigned to Department` → `Work in Progress` → `Resolved` / `Closed`, plus `Rejected`), voice-based Complaint ID lookup, and browser-saved tracking references without exposing personal citizen PII or `application_text` publicly.
+- **Prototype Admin Dashboard:** Environment-configured admin authentication (PBKDF2-SHA256 + JWT), KPI overview cards, search & multi-filter table, original transcript, AI summary & formal `application_text` inspection, Hackathon Demo Mode, and status updates with administrative notes.
 - **Containerized Stack:** One-command startup via `docker compose up --build` with persistent PostgreSQL storage.
 
 ---
@@ -63,7 +64,7 @@ JanMitra introduces a **voice-first, accessible reporting flow**:
 | **Frontend** | React 18, Vite, JavaScript, Tailwind CSS, React Router, Lucide React |
 | **Voice** | Browser Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) |
 | **Backend** | Python 3.11, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic, PyJWT, HTTPX |
-| **AI** | Gemini REST API (`gemini-3.8-flash` default) + Deterministic Multilingual Fallback |
+| **AI** | Gemini REST API (`gemini-3.7-flash` default, `gemini-2.5-flash` retry) + Deterministic Multilingual Fallback |
 | **Database** | PostgreSQL 16 (persistent Docker volume `janmitra_pgdata`) |
 | **DevOps** | Docker, Docker Compose, Nginx reverse proxy |
 
@@ -76,12 +77,13 @@ Browser (React + Vite + Web Speech API)
    │  (HTTP /api/* via Nginx reverse proxy or Vite dev proxy)
    ▼
 FastAPI Backend (Port 8000)
-   ├── /api/complaints       ──▶ AI Classifier (Gemini API or Deterministic Rules)
-   ├── /api/admin/*          ──▶ JWT Auth + Admin Triage & Status History
-   └── /api/health           ──▶ Live PostgreSQL Connectivity Check
+   ├── /api/complaints/generate ──▶ Stateless AI Application Generator (Gemini or Template Fallback)
+   ├── /api/complaints          ──▶ AI Classifier + PostgreSQL Storage
+   ├── /api/admin/*             ──▶ JWT Auth + Admin Triage, Demo Mode & Status History
+   └── /api/health              ──▶ Live PostgreSQL Connectivity Check
    │
    ▼
-PostgreSQL 16 (Port 5432, Persistent Volume: janmitra_pgdata)
+PostgreSQL 16 (Internal Docker network port 5432, NOT published on host by default; Volume: janmitra_pgdata)
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for detailed diagrams and database schema notes.
@@ -95,22 +97,22 @@ JanMitra/
 ├── backend/
 │   ├── app/
 │   │   ├── api/routes/         # health, complaints, admin REST endpoints
-│   │   ├── core/               # config settings & PBKDF2/JWT security
+│   │   ├── core/               # config settings, rate_limit & PBKDF2/JWT security
 │   │   ├── db/                 # SQLAlchemy session & safe init/demo seed
 │   │   ├── models/             # User, Complaint, ComplaintStatusHistory
 │   │   ├── schemas/            # Pydantic validation & enums
-│   │   ├── services/           # AI classifier, fallback rules, complaint logic
+│   │   ├── services/           # AI classifier, application_generator, analytics, complaint logic
 │   │   └── main.py             # FastAPI entry point
 │   ├── migrations/             # Alembic migrations
-│   ├── tests/                  # Pytest API & classifier tests
+│   ├── tests/                  # Pytest API, generator & classifier tests
 │   ├── Dockerfile
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
-│   │   ├── components/         # Layout, StatusBadge, LanguageSelector, StatusTimeline
-│   │   ├── hooks/              # useSpeechRecognition hook
+│   │   ├── components/         # Layout, StatusBadge, LanguageSelector, StatusTimeline, AnalyticsCharts
+│   │   ├── hooks/              # useSpeechRecognition & useSpeechSynthesis hooks
 │   │   ├── i18n/               # EN / HI / GU UI translations & locales
-│   │   ├── pages/              # Home, Report, Track, CitizenDashboard, AdminDashboard
+│   │   ├── pages/              # Home, Report, Track, Hotspots, CitizenDashboard, AdminDashboard
 │   │   └── services/           # REST API client & token/ID helpers
 │   ├── Dockerfile
 │   ├── nginx.conf
@@ -166,7 +168,7 @@ All variables in `.env.example` have safe defaults in `docker-compose.yml` so th
 | `CORS_ORIGINS` | `http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000` | Yes | Allowed CORS origins |
 | `SEED_DEMO_DATA` | `true` | Yes | Seeds 5 labeled demo complaints on first empty-DB startup |
 | `GEMINI_API_KEY` | *(empty)* | Yes | Optional Google Gemini API key; deterministic fallback runs if blank |
-| `GEMINI_MODEL` | `gemini-3.8-flash` | Yes | Gemini model ID (stable Flash default; configurable via env) |
+| `GEMINI_MODEL` | `gemini-3.7-flash` | Yes | Gemini model ID (auto-retries `gemini-2.5-flash` if unavailable) |
 | `ADMIN_NAME` | `Municipal Prototype Admin` | Yes | Seeded demo admin display name |
 | `ADMIN_EMAIL` | `admin@janmitra.local` | Yes | Seeded demo admin login email |
 | `ADMIN_PASSWORD` | `JanMitra@Admin2026` | Yes | Seeded demo admin password |
@@ -174,7 +176,7 @@ All variables in `.env.example` have safe defaults in `docker-compose.yml` so th
 
 See [docs/FEATURES.md](docs/FEATURES.md) for the verified feature list and roadmap.
 
-> **Security:** Never commit `.env` or real API keys/passwords to version control.
+> **Security & Volume Note:** Never commit `.env` or real API keys/passwords to version control. If you change `POSTGRES_USER` or `POSTGRES_PASSWORD` after the first run, run `docker compose down -v` to recreate the database volume.
 
 ---
 
@@ -182,11 +184,12 @@ See [docs/FEATURES.md](docs/FEATURES.md) for the verified feature list and roadm
 
 1. Open http://localhost:3000.
 2. Switch language between **English**, **हिन्दी**, and **ગુજરાતી**.
-3. Click **Tap Microphone to Speak** (or **Report a Problem**).
-4. Record your voice (in Chrome/Edge) or type a complaint manually, review the transcript, enter an area/ward, and click **Submit Complaint**.
-5. Copy the generated `JM-2026-XXXXX` Complaint ID and open **Track Complaint** to view the visual status timeline.
-6. Visit **Admin Console** (`/admin`), sign in using the configured `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.env` (or `.env.example` defaults during local demo), filter complaints, inspect the transcript/AI summary, and update the status with a note.
-7. Refresh the citizen tracking page to see the live status update and audit history.
+3. Click **Tap Microphone to Speak** (or **Report Issue**).
+4. Speak your problem (or type it manually and click **Generate Application**). JanMitra generates a formal application letter in your selected language, which you can review and edit in the paper-style card.
+5. Enter your **Area / Ward / Landmark** (required) and optional **Name** (click **Regenerate Application** if you want to update the letter), then click **Submit Complaint**.
+6. On the success card, copy the `JM-2026-XXXXX` Complaint ID, listen to the TTS confirmation, or **Copy application** / **Print / Save as PDF**.
+7. Open **Track Complaint** (typed or voice ID query) to view the visual status timeline (without exposing `application_text` or `applicant_name` publicly).
+8. Visit **Admin Console** (`/admin`), sign in using the configured `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.env` (or `.env.example` defaults during local demo), inspect the transcript, AI summary, and **Formal Citizen Application**, and update the status with a note.
 
 ---
 
